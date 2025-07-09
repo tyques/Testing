@@ -36,7 +36,7 @@ public class UserService {
     }
 
     public static void validateEmail(String emailAddress) {
-        if (!Pattern.compile("^(.+)@(\\S+)$")
+        if (!Pattern.compile("^[a-zA-Z0-9_%+-]+(?:\\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,6}$")
                 .matcher(emailAddress)
                 .matches()) {
             throw new BadInputParameters("invalid email");
