@@ -1,4 +1,3 @@
-// ==================== src/test/java/org/example/mybookmarks/controllers/AuthApiIntegrationTest.java ====================
 package org.example.mybookmarks.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,7 +10,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,7 +33,6 @@ public class AuthApiIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        // Очищаем репозиторий после каждого теста для изоляции
         usersRepository.deleteAll();
     }
 
@@ -47,13 +48,11 @@ public class AuthApiIntegrationTest {
     @Test
     void testRegister_UserExists() throws Exception {
         UserCreds user = new UserCreds().email("user-exists@example.com").password("password123");
-        // Первая регистрация должна пройти успешно
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
                 .andExpect(status().isOk());
 
-        // Вторая регистрация с тем же email должна провалиться со статусом 409
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
@@ -64,7 +63,6 @@ public class AuthApiIntegrationTest {
     @Test
     void testRegister_InvalidInput() throws Exception {
         UserCreds user = new UserCreds().email("not-an-email").password("password123");
-        // Попытка регистрации с невалидным email
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
@@ -79,7 +77,6 @@ public class AuthApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(user)));
 
-        // Успешная аутентификация
         mockMvc.perform(post("/auth")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
@@ -95,10 +92,41 @@ public class AuthApiIntegrationTest {
                 .content(objectMapper.writeValueAsString(user)));
 
         UserCreds wrongCreds = new UserCreds().email(user.getEmail()).password("wrong-password");
-        // Аутентификация с неверным паролем
         mockMvc.perform(post("/auth")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(wrongCreds)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void testDeleteAccount_Success() throws Exception {
+        UserCreds user = new UserCreds().email("delete-me@example.com").password("password123");
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(user)))
+                .andExpect(status().isOk());
+
+        MvcResult result = mockMvc.perform(post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authToken").exists())
+                .andReturn();
+
+        String responseString = result.getResponse().getContentAsString();
+        String authToken = objectMapper.readTree(responseString).get("authToken").asText();
+
+        mockMvc.perform(delete("/account")
+                        .header("Authorization", "Bearer " + authToken))
+                .andExpect(status().isOk());
+
+        assertFalse(usersRepository.findFirstByEmail(user.getEmail()).isPresent(),
+                "Пользователь должен быть удален из базы данных.");
+    }
+
+    @Test
+    void testDeleteAccount_Unauthorized() throws Exception {
+        mockMvc.perform(delete("/account"))
                 .andExpect(status().isUnauthorized());
     }
 }

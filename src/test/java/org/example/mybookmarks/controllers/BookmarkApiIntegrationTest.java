@@ -1,4 +1,3 @@
-// ==================== src/test/java/org/example/mybookmarks/controllers/BookmarkApiIntegrationTest.java ====================
 package org.example.mybookmarks.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,9 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-
-import javax.transaction.Transactional;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,9 +41,6 @@ public class BookmarkApiIntegrationTest {
     @Autowired
     private UsersRepository usersRepository;
 
-    @Autowired
-    private BookmarksRepository bookmarksRepository;
-
     private String userToken;
 
     @BeforeEach
@@ -68,7 +61,6 @@ public class BookmarkApiIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        // Каскадное удаление удалит и закладки
         usersRepository.deleteAll();
     }
 
