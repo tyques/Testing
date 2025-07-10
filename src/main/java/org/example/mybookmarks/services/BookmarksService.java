@@ -34,7 +34,7 @@ public class BookmarksService {
     }
 
     public BookmarkDTO findUserBookmark(Long userId, Long bookmarkId) {
-        Bookmark bookmark = repo.findByIdAndUserId(userId, bookmarkId)
+        Bookmark bookmark = repo.findByIdAndUserId(bookmarkId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("bookmark " + bookmarkId));
 
         return mapper.map(bookmark, BookmarkDTO.class);

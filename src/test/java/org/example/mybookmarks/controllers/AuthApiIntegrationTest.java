@@ -1,14 +1,16 @@
+// ==================== src/test/java/org/example/mybookmarks/controllers/AuthApiIntegrationTest.java ====================
 package org.example.mybookmarks.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.mybookmarks.datamodel.UsersRepository;
 import org.example.mybookmarks.model.UserCreds;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,7 +18,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
 public class AuthApiIntegrationTest {
 
     @Autowired
@@ -24,6 +25,15 @@ public class AuthApiIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UsersRepository usersRepository;
+
+    @AfterEach
+    void tearDown() {
+        // Очищаем репозиторий после каждого теста для изоляции
+        usersRepository.deleteAll();
+    }
 
     @Test
     void testRegister_Success() throws Exception {
@@ -37,11 +47,13 @@ public class AuthApiIntegrationTest {
     @Test
     void testRegister_UserExists() throws Exception {
         UserCreds user = new UserCreds().email("user-exists@example.com").password("password123");
+        // Первая регистрация должна пройти успешно
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
                 .andExpect(status().isOk());
 
+        // Вторая регистрация с тем же email должна провалиться со статусом 409
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
@@ -52,6 +64,7 @@ public class AuthApiIntegrationTest {
     @Test
     void testRegister_InvalidInput() throws Exception {
         UserCreds user = new UserCreds().email("not-an-email").password("password123");
+        // Попытка регистрации с невалидным email
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
@@ -66,6 +79,7 @@ public class AuthApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(user)));
 
+        // Успешная аутентификация
         mockMvc.perform(post("/auth")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
@@ -81,6 +95,7 @@ public class AuthApiIntegrationTest {
                 .content(objectMapper.writeValueAsString(user)));
 
         UserCreds wrongCreds = new UserCreds().email(user.getEmail()).password("wrong-password");
+        // Аутентификация с неверным паролем
         mockMvc.perform(post("/auth")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(wrongCreds)))

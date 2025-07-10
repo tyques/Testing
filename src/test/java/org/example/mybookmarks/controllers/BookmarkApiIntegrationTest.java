@@ -1,12 +1,16 @@
+// ==================== src/test/java/org/example/mybookmarks/controllers/BookmarkApiIntegrationTest.java ====================
 package org.example.mybookmarks.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.mybookmarks.datamodel.BookmarksRepository;
+import org.example.mybookmarks.datamodel.UsersRepository;
 import org.example.mybookmarks.model.AuthOkResponse;
 import org.example.mybookmarks.model.BookmarkDTO;
 import org.example.mybookmarks.model.BookmarkGetRequest;
 import org.example.mybookmarks.model.UserCreds;
 import org.example.mybookmarks.services.UrlTitleFetcherTestConfig;
 import org.hamcrest.Matchers;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +21,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Transactional;
+
+import javax.transaction.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,7 +32,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
 @Import(UrlTitleFetcherTestConfig.class)
 @TestPropertySource(properties = "spring.main.allow-bean-definition-overriding=true")
 public class BookmarkApiIntegrationTest {
@@ -37,6 +41,12 @@ public class BookmarkApiIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UsersRepository usersRepository;
+
+    @Autowired
+    private BookmarksRepository bookmarksRepository;
 
     private String userToken;
 
@@ -54,6 +64,12 @@ public class BookmarkApiIntegrationTest {
 
         AuthOkResponse response = objectMapper.readValue(result.getResponse().getContentAsString(), AuthOkResponse.class);
         userToken = response.getAuthToken();
+    }
+
+    @AfterEach
+    void tearDown() {
+        // Каскадное удаление удалит и закладки
+        usersRepository.deleteAll();
     }
 
     private String authHeader() {
@@ -140,12 +156,10 @@ public class BookmarkApiIntegrationTest {
 
     @Test
     void getAllBookmarks_WithSorting() throws Exception {
-        // Create bookmarks in a non-alphabetical order
         mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://c.com", null))));
         mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://a.com", null))));
         mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://b.com", null))));
 
-        // Get sorted by title
         mockMvc.perform(get("/bookmark").param("sorting_order", "BY_TITLE")
                         .header("Authorization", authHeader()))
                 .andExpect(status().isOk())
