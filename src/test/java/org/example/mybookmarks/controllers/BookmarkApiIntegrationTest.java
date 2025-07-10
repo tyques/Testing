@@ -1,7 +1,6 @@
 package org.example.mybookmarks.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.example.mybookmarks.datamodel.BookmarksRepository;
 import org.example.mybookmarks.datamodel.UsersRepository;
 import org.example.mybookmarks.model.AuthOkResponse;
 import org.example.mybookmarks.model.BookmarkDTO;
@@ -178,5 +177,74 @@ public class BookmarkApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", Matchers.hasSize(1)))
                 .andExpect(jsonPath("$[0].tag").value("tech"));
+    }
+
+
+    @Test
+    void getAllBookmarks_WithEmptyTagFilter() throws Exception {
+        mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://tagged.com", "tech"))));
+        mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://untagged.com", null))));
+
+        mockMvc.perform(get("/bookmark").param("tag", "")
+                        .header("Authorization", authHeader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].url").value("https://untagged.com"));
+    }
+
+    @Test
+    void getAllBookmarks_DefaultSortingById() throws Exception {
+        MvcResult result1 = mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://c.com", null)))).andReturn();
+        MvcResult result2 = mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://a.com", null)))).andReturn();
+        MvcResult result3 = mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://b.com", null)))).andReturn();
+
+        BookmarkDTO bookmark1 = objectMapper.readValue(result1.getResponse().getContentAsString(), BookmarkDTO.class);
+        BookmarkDTO bookmark2 = objectMapper.readValue(result2.getResponse().getContentAsString(), BookmarkDTO.class);
+        BookmarkDTO bookmark3 = objectMapper.readValue(result3.getResponse().getContentAsString(), BookmarkDTO.class);
+
+        mockMvc.perform(get("/bookmark")
+                        .header("Authorization", authHeader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(bookmark1.getId()))
+                .andExpect(jsonPath("$[1].id").value(bookmark2.getId()))
+                .andExpect(jsonPath("$[2].id").value(bookmark3.getId()));
+    }
+
+    @Test
+    void getAllBookmarks_WithUrlSorting() throws Exception {
+        mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://c.com", null))));
+        mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://a.com", null))));
+        mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://b.com", null))));
+
+        mockMvc.perform(get("/bookmark").param("sorting_order", "BY_URL")
+                        .header("Authorization", authHeader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].url").value("https://a.com"))
+                .andExpect(jsonPath("$[1].url").value("https://b.com"))
+                .andExpect(jsonPath("$[2].url").value("https://c.com"));
+    }
+
+    @Test
+    void getAllBookmarks_WithDateSorting() throws Exception {
+        MvcResult result1 = mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://first.com", null)))).andReturn();
+        // A small delay to ensure distinct creation timestamps
+        Thread.sleep(50);
+        MvcResult result2 = mockMvc.perform(post("/bookmark").header("Authorization", authHeader()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new BookmarkGetRequest("https://second.com", null)))).andReturn();
+
+        BookmarkDTO bookmark1 = objectMapper.readValue(result1.getResponse().getContentAsString(), BookmarkDTO.class);
+        BookmarkDTO bookmark2 = objectMapper.readValue(result2.getResponse().getContentAsString(), BookmarkDTO.class);
+
+        mockMvc.perform(get("/bookmark").param("sorting_order", "BY_DATE")
+                        .header("Authorization", authHeader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(bookmark1.getId()))
+                .andExpect(jsonPath("$[1].id").value(bookmark2.getId()));
+    }
+
+    @Test
+    void getAllBookmarks_InvalidSortingOrder() throws Exception {
+        mockMvc.perform(get("/bookmark").param("sorting_order", "INVALID_SORT_OPTION")
+                        .header("Authorization", authHeader()))
+                .andExpect(status().isBadRequest());
     }
 }
