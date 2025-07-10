@@ -1,4 +1,3 @@
-// ==================== src/test/java/org/example/mybookmarks/controllers/BookmarkApiIntegrationTest.java ====================
 package org.example.mybookmarks.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

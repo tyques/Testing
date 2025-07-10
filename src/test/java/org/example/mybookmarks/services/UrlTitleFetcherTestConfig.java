@@ -14,10 +14,8 @@ public class UrlTitleFetcherTestConfig {
     public UrlTitleFetcher urlTitleFetcher() {
         UrlTitleFetcher mockFetcher = Mockito.mock(UrlTitleFetcher.class);
 
-        // Настраиваем общее поведение для любого URL
         Mockito.when(mockFetcher.fetchAndGetTitle(Mockito.anyString())).thenReturn("Mocked Title");
 
-        // Настраиваем поведение для конкретных URL, используемых в тестах
         Mockito.when(mockFetcher.fetchAndGetTitle("https://bad-url.com"))
                 .thenThrow(new BadInputParameters("error occurred"));
 

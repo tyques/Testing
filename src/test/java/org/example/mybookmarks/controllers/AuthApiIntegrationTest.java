@@ -37,13 +37,11 @@ public class AuthApiIntegrationTest {
     @Test
     void testRegister_UserExists() throws Exception {
         UserCreds user = new UserCreds().email("user-exists@example.com").password("password123");
-        // First registration should succeed
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
                 .andExpect(status().isOk());
 
-        // Second registration with same email should fail
         mockMvc.perform(post("/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(user)))
